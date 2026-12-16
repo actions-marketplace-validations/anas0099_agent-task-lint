@@ -22,6 +22,8 @@ def test_counts() -> None:
     assert json.loads(OUTPUT.read_text()) == EXPECTED
 """
 CLEAN_TEST_SH = read_fixture("clean-task/tests/test.sh")
+CLEAN_TOML = read_fixture("clean-task/task.toml")
+WITHOUT_NOCONFTEST = CLEAN_TEST_SH.replace("--noconftest ", "")
 COMPARES_ORACLE = (
     "    assert json.loads(OUTPUT.read_text()) == "
     'json.loads(Path("/app/oracle.json").read_text())\n'
@@ -266,6 +268,62 @@ CASES = [
         positive={"tests/test.sh": CLEAN_TEST_SH.replace("set -euo pipefail\n", "") + "exit 0\n"},
         negative={"tests/test.sh": CLEAN_TEST_SH + "exit 0\n"},
         note="final-exit",
+    ),
+    RuleCase(
+        "ATL313",
+        positive={"tests/test.sh": WITHOUT_NOCONFTEST},
+        negative={"tests/test.sh": CLEAN_TEST_SH},
+        note="flag",
+    ),
+    RuleCase(
+        "ATL313",
+        positive={
+            "tests/test.sh": (
+                "#!/bin/bash\n"
+                "uvx -p 3.13 --with pytest==8.4.1 \\\n"
+                "  pytest --ctrf /logs/verifier/ctrf.json /tests/test_outputs.py -rA\n"
+            )
+        },
+        negative={
+            "tests/test.sh": (
+                "#!/bin/bash\n"
+                "export PYTEST_ADDOPTS='--noconftest'\n"
+                "uvx -p 3.13 --with pytest==8.4.1 pytest /tests/test_outputs.py -rA\n"
+            )
+        },
+        note="uvx-template",
+    ),
+    RuleCase(
+        "ATL313",
+        positive={"tests/test.sh": WITHOUT_NOCONFTEST},
+        negative={
+            "tests/test.sh": WITHOUT_NOCONFTEST,
+            "tests/pytest.ini": "[pytest]\naddopts = --noconftest\n",
+        },
+        note="ini-addopts",
+    ),
+    RuleCase(
+        "ATL313",
+        positive={"tests/test.sh": WITHOUT_NOCONFTEST},
+        negative={
+            "tests/test.sh": WITHOUT_NOCONFTEST,
+            "task.toml": CLEAN_TOML.replace("[agent]\n", '[agent]\nuser = "agent"\n'),
+        },
+        note="non-root-agent",
+    ),
+    RuleCase(
+        "ATL313",
+        positive={
+            "tests/test.sh": WITHOUT_NOCONFTEST,
+            "task.toml": CLEAN_TOML.replace("[agent]\n", '[agent]\nuser = "root"\n'),
+        },
+        negative={
+            "tests/test.sh": WITHOUT_NOCONFTEST,
+            "task.toml": CLEAN_TOML.replace(
+                "[verifier]\n", '[verifier]\nenvironment_mode = "separate"\n'
+            ),
+        },
+        note="separate-verifier",
     ),
 ]
 
