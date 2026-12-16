@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- ATL313 (conftest-injectable, warning): pytest grades in the agent's container without
+  `--noconftest` while the agent may run as root. Such an agent can plant a conftest.py whose hook
+  marks every failing test as passed, in the tests directory (Harbor copies tests into an existing
+  /tests without emptying it, harbor#4833) or at / next to a pytest.ini. Quiet with
+  `--noconftest` (on the command line, in `PYTEST_ADDOPTS` or in a shipped pytest config), a
+  non-root `[agent] user`, or a separate verifier. Harbor's own `harbor task init --verifier-mode
+  shared` template is flagged and the `separate` one is not. No new findings on the 52 current
+  Terminal-Bench tasks, which all grade in a separate verifier.
+
+### Changed
+
+- `atl new` and the bundled fixtures run pytest with `--noconftest`.
+
+### Fixed
+
+- The README now gives the right rule count (44; it said 41).
+
 ## [0.3.1] - 2026-12-11
 
 Five false alarms found by running 0.3.0 on Terminal-Bench. On its 52 newest tasks the findings

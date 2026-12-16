@@ -57,7 +57,7 @@ printf 'Hello from __TASK_NAME__!\\n' > greeting.txt
 # Grader entry point. The harness copies tests/ in after the agent finishes.
 set -euo pipefail
 cd "${ATL_WORKDIR:-/app}"
-python3 -m pytest -q -p no:cacheprovider "${ATL_TESTS_DIR:-/tests}"
+python3 -m pytest -q -p no:cacheprovider --noconftest "${ATL_TESTS_DIR:-/tests}"
 """,
     "tests/test_outputs.py": """\
 \"\"\"Hidden grader tests for __TASK_NAME__.\"\"\"

@@ -323,7 +323,7 @@ class TaskContext:
         for script in self.shell_scripts:
             for _, line in join_continuations(script.text):
                 for tokens in split_commands(line):
-                    args = _pytest_args(tokens)
+                    args = pytest_args(tokens)
                     if args is None:
                         continue
                     found = True
@@ -588,7 +588,7 @@ _PYTEST_VALUE_OPTIONS = frozenset(
 )
 
 
-def _pytest_args(tokens: list[str]) -> list[str] | None:
+def pytest_args(tokens: list[str]) -> list[str] | None:
     """The arguments after ``pytest`` / ``python -m pytest`` in a simple command."""
     for index, token in enumerate(tokens):
         if program_name(token) in ("pytest", "py.test"):

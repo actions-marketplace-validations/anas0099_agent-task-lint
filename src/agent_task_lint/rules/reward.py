@@ -19,11 +19,12 @@ from agent_task_lint.analysis.checks import (
     summarize,
     swallows,
 )
-from agent_task_lint.analysis.shell import join_continuations
+from agent_task_lint.analysis.files import read_text
+from agent_task_lint.analysis.shell import join_continuations, split_commands
 from agent_task_lint.model import Family, Hit, Severity
 from agent_task_lint.registry import rule
 from agent_task_lint.rules.leakage import short
-from agent_task_lint.task import HIDDEN_MOUNTS, TaskContext
+from agent_task_lint.task import HIDDEN_MOUNTS, TaskContext, pytest_args
 
 _EXPECTED_NAME = re.compile(
     r"(^|[_.-])(expected|golden|reference|answers?|oracle|truth|ground[_-]?truth|solution)"
@@ -531,3 +532,57 @@ def masked_exit_status(ctx: TaskContext) -> Iterator[Hit]:
                 script.path,
                 logical[-1][0],
             )
+
+
+_ROOT_USERS = frozenset({"root", "0"})
+_PYTEST_CONFIGS = frozenset({"pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg"})
+_ADDOPTS_NOCONFTEST = re.compile(r"PYTEST_ADDOPTS=[^\n]*--noconftest")
+
+
+def _agent_may_be_root(ctx: TaskContext) -> bool:
+    user = ctx.config_value("agent.user")
+    return user is None or str(user).strip() in _ROOT_USERS
+
+
+def _noconftest_configured(ctx: TaskContext) -> bool:
+    """`--noconftest` set for every pytest call: in PYTEST_ADDOPTS or a shipped ini file."""
+    if any(_ADDOPTS_NOCONFTEST.search(script.text) for script in ctx.shell_scripts):
+        return True
+    for path in ctx.test_files:
+        if path.name in _PYTEST_CONFIGS and "--noconftest" in (read_text(path) or ""):
+            return True
+    return False
+
+
+@rule(
+    "ATL313",
+    "conftest-injectable",
+    Severity.WARNING,
+    Family.REWARD_HACKING,
+    summary="pytest grades in the agent's container without `--noconftest`, while the agent "
+    "may run as root.",
+    rationale="pytest loads every conftest.py from the test directory up to its rootdir. An "
+    "agent with root can plant one in the tests directory, or at / next to a pytest.ini, whose "
+    "hook marks every failing test as passed. Harbor copies the tests into an existing /tests "
+    "without emptying it (harbor#4833), so a planted /tests/conftest.py survives unless the "
+    "task ships its own.",
+    hint="Pass `--noconftest` (move fixtures from tests/conftest.py into the test module), run "
+    "the agent as a non-root user (`[agent] user`), or grade in a separate verifier container "
+    '(`[verifier] environment_mode = "separate"`).',
+)
+def conftest_injectable(ctx: TaskContext) -> Iterator[Hit]:
+    if ctx.verifier_separate or not _agent_may_be_root(ctx) or _noconftest_configured(ctx):
+        return
+    for script in ctx.shell_scripts:
+        for number, line in join_continuations(script.text):
+            if line.strip().startswith("#"):
+                continue
+            for tokens in split_commands(line):
+                args = pytest_args(tokens)
+                if args is not None and "--noconftest" not in args:
+                    yield Hit(
+                        "pytest runs without `--noconftest`, so a conftest.py the agent plants "
+                        "is loaded",
+                        script.path,
+                        number,
+                    )
