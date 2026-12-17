@@ -24,6 +24,7 @@ def test_counts() -> None:
 CLEAN_TEST_SH = read_fixture("clean-task/tests/test.sh")
 CLEAN_TOML = read_fixture("clean-task/task.toml")
 WITHOUT_NOCONFTEST = CLEAN_TEST_SH.replace("--noconftest ", "")
+WITHOUT_CONFIG = CLEAN_TEST_SH.replace("-c /dev/null ", "")
 COMPARES_ORACLE = (
     "    assert json.loads(OUTPUT.read_text()) == "
     'json.loads(Path("/app/oracle.json").read_text())\n'
@@ -319,6 +320,55 @@ CASES = [
         },
         negative={
             "tests/test.sh": WITHOUT_NOCONFTEST,
+            "task.toml": CLEAN_TOML.replace(
+                "[verifier]\n", '[verifier]\nenvironment_mode = "separate"\n'
+            ),
+        },
+        note="separate-verifier",
+    ),
+    RuleCase(
+        "ATL314",
+        positive={"tests/test.sh": WITHOUT_CONFIG},
+        negative={"tests/test.sh": CLEAN_TEST_SH},
+        note="flag",
+    ),
+    RuleCase(
+        "ATL314",
+        positive={"tests/test.sh": WITHOUT_CONFIG + "pytest --co -q /tests\n"},
+        negative={
+            "tests/test.sh": WITHOUT_CONFIG.replace("--noconftest", "--config-file=/dev/null")
+        },
+        note="long-flag",
+    ),
+    RuleCase(
+        "ATL314",
+        positive={
+            "tests/test.sh": WITHOUT_CONFIG,
+            "tests/pyproject.toml": '[project]\nname = "grader"\n',
+        },
+        negative={"tests/test.sh": WITHOUT_CONFIG, "tests/pytest.ini": ""},
+        note="shipped-config",
+    ),
+    RuleCase(
+        "ATL314",
+        positive={"tests/test.sh": "export PYTEST_ADDOPTS='--noconftest'\n" + WITHOUT_CONFIG},
+        negative={"tests/test.sh": "export PYTEST_ADDOPTS='-c /dev/null'\n" + WITHOUT_CONFIG},
+        note="addopts",
+    ),
+    RuleCase(
+        "ATL314",
+        positive={"tests/test.sh": WITHOUT_CONFIG},
+        negative={
+            "tests/test.sh": WITHOUT_CONFIG,
+            "task.toml": CLEAN_TOML.replace("[agent]\n", '[agent]\nuser = "agent"\n'),
+        },
+        note="non-root-agent",
+    ),
+    RuleCase(
+        "ATL314",
+        positive={"tests/test.sh": WITHOUT_CONFIG},
+        negative={
+            "tests/test.sh": WITHOUT_CONFIG,
             "task.toml": CLEAN_TOML.replace(
                 "[verifier]\n", '[verifier]\nenvironment_mode = "separate"\n'
             ),

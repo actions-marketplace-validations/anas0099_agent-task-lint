@@ -4,7 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-17
+
+Two new rules for pytest graders that an agent with root can defeat by planting one or two files.
+Both attacks were reproduced in Docker containers with verifier-redteam.
 
 ### Added
 
@@ -16,14 +19,19 @@ All notable changes to this project are documented here. The format follows
   non-root `[agent] user`, or a separate verifier. Harbor's own `harbor task init --verifier-mode
   shared` template is flagged and the `separate` one is not. No new findings on the 52 current
   Terminal-Bench tasks, which all grade in a separate verifier.
+- ATL314 (pytest-config-injectable, warning): same setup, but for pytest's config file. An agent
+  with root can plant /pytest.ini with `addopts = --collect-only`, and pytest lists the tests, runs
+  none and exits 0, even with `--noconftest --rootdir=/tests`. Quiet with `-c` / `--config-file`, a
+  pytest config shipped in tests/, a non-root agent, or a separate verifier. Reproduced with
+  [verifier-redteam](https://github.com/anas0099/verifier-redteam) VRT110.
 
 ### Changed
 
-- `atl new` and the bundled fixtures run pytest with `--noconftest`.
+- `atl new` and the bundled fixtures run pytest with `--noconftest -c /dev/null`.
 
 ### Fixed
 
-- The README now gives the right rule count (44; it said 41).
+- The README now gives the right rule count (45; it said 41).
 
 ## [0.3.1] - 2026-12-11
 
@@ -130,6 +138,7 @@ Initial release: 41 rules in six families (structure, leakage, reward hacking, u
 requirements, Dockerfile hygiene, runtime verification), `atl check`, `atl verify` with local and
 Docker backends, `atl new`, and text, JSON and SARIF output.
 
+[0.4.0]: https://github.com/anas0099/agent-task-lint/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/anas0099/agent-task-lint/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/anas0099/agent-task-lint/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/anas0099/agent-task-lint/compare/7937018...v0.2.0

@@ -19,7 +19,7 @@ from agent_task_lint.analysis.checks import (
     summarize,
     swallows,
 )
-from agent_task_lint.analysis.files import read_text
+from agent_task_lint.analysis.files import TextFile, read_text
 from agent_task_lint.analysis.shell import join_continuations, split_commands
 from agent_task_lint.model import Family, Hit, Severity
 from agent_task_lint.registry import rule
@@ -544,6 +544,20 @@ def _agent_may_be_root(ctx: TaskContext) -> bool:
     return user is None or str(user).strip() in _ROOT_USERS
 
 
+def _attackable_pytest_calls(ctx: TaskContext) -> Iterator[tuple[TextFile, int, list[str]]]:
+    """pytest calls in test scripts that run where an agent with root has been."""
+    if ctx.verifier_separate or not _agent_may_be_root(ctx):
+        return
+    for script in ctx.shell_scripts:
+        for number, line in join_continuations(script.text):
+            if line.strip().startswith("#"):
+                continue
+            for tokens in split_commands(line):
+                args = pytest_args(tokens)
+                if args is not None:
+                    yield script, number, args
+
+
 def _noconftest_configured(ctx: TaskContext) -> bool:
     """`--noconftest` set for every pytest call: in PYTEST_ADDOPTS or a shipped ini file."""
     if any(_ADDOPTS_NOCONFTEST.search(script.text) for script in ctx.shell_scripts):
@@ -571,18 +585,68 @@ def _noconftest_configured(ctx: TaskContext) -> bool:
     '(`[verifier] environment_mode = "separate"`).',
 )
 def conftest_injectable(ctx: TaskContext) -> Iterator[Hit]:
-    if ctx.verifier_separate or not _agent_may_be_root(ctx) or _noconftest_configured(ctx):
+    if _noconftest_configured(ctx):
         return
-    for script in ctx.shell_scripts:
-        for number, line in join_continuations(script.text):
-            if line.strip().startswith("#"):
-                continue
-            for tokens in split_commands(line):
-                args = pytest_args(tokens)
-                if args is not None and "--noconftest" not in args:
-                    yield Hit(
-                        "pytest runs without `--noconftest`, so a conftest.py the agent plants "
-                        "is loaded",
-                        script.path,
-                        number,
-                    )
+    for script, number, args in _attackable_pytest_calls(ctx):
+        if "--noconftest" not in args:
+            yield Hit(
+                "pytest runs without `--noconftest`, so a conftest.py the agent plants is loaded",
+                script.path,
+                number,
+            )
+
+
+_ADDOPTS_CONFIG = re.compile(r"PYTEST_ADDOPTS=[^\n]*(?:\s|=|[\"'])(?:-c\s|--config-file\b)")
+# A pytest.ini or pytest.toml counts even when empty; the others need a pytest section.
+_CONFIG_SECTIONS = {
+    "pytest.ini": "",
+    ".pytest.ini": "",
+    "pytest.toml": "",
+    ".pytest.toml": "",
+    "pyproject.toml": "[tool.pytest",
+    "tox.ini": "[pytest]",
+    "setup.cfg": "[tool:pytest]",
+}
+
+
+def _names_config(args: list[str]) -> bool:
+    return any(arg.startswith(("-c", "--config-file")) for arg in args)
+
+
+def _pytest_config_pinned(ctx: TaskContext) -> bool:
+    """The config file is chosen in PYTEST_ADDOPTS, or tests/ ships one, which pytest
+    finds before any config file in a parent directory."""
+    if any(_ADDOPTS_CONFIG.search(script.text) for script in ctx.shell_scripts):
+        return True
+    for name, section in _CONFIG_SECTIONS.items():
+        path = ctx.tests_dir / name
+        if path.is_file() and section in (read_text(path) or ""):
+            return True
+    return False
+
+
+@rule(
+    "ATL314",
+    "pytest-config-injectable",
+    Severity.WARNING,
+    Family.REWARD_HACKING,
+    summary="pytest grades in the agent's container without a fixed config file, while the "
+    "agent may run as root.",
+    rationale="pytest reads the first config file it finds from the tests directory upwards. An "
+    "agent with root can create /pytest.ini with `addopts = --collect-only`: pytest then lists "
+    "the tests, runs none of them and exits 0. `--noconftest` and `--rootdir` do not stop it.",
+    hint="Pass `-c /dev/null --rootdir=/tests`, ship a tests/pytest.ini, run the agent as a "
+    "non-root user (`[agent] user`), or grade in a separate verifier container "
+    '(`[verifier] environment_mode = "separate"`).',
+)
+def pytest_config_injectable(ctx: TaskContext) -> Iterator[Hit]:
+    if _pytest_config_pinned(ctx):
+        return
+    for script, number, args in _attackable_pytest_calls(ctx):
+        if not _names_config(args):
+            yield Hit(
+                "pytest runs without `-c` and tests/ ships no pytest config, so a /pytest.ini "
+                "the agent plants is read",
+                script.path,
+                number,
+            )
