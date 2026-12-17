@@ -4,7 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-17
+
+Two new rules for pytest graders that an agent with root can defeat by planting one or two files.
+Both attacks were reproduced in Docker containers with verifier-redteam.
 
 ### Added
 
@@ -135,6 +138,7 @@ Initial release: 41 rules in six families (structure, leakage, reward hacking, u
 requirements, Dockerfile hygiene, runtime verification), `atl check`, `atl verify` with local and
 Docker backends, `atl new`, and text, JSON and SARIF output.
 
+[0.4.0]: https://github.com/anas0099/agent-task-lint/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/anas0099/agent-task-lint/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/anas0099/agent-task-lint/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/anas0099/agent-task-lint/compare/7937018...v0.2.0

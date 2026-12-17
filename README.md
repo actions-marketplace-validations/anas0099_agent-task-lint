@@ -456,7 +456,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: anas0099/agent-task-lint@v0.3.1
+      - uses: anas0099/agent-task-lint@v0.4.0
         with:
           paths: tasks/
 ```
@@ -464,7 +464,7 @@ jobs:
 The action lints the tasks, uploads the findings to code scanning (so they show up as alerts and
 inline annotations on pull requests), writes them to the job summary, and fails the step on any
 error. Task-level findings, such as a missing `solve.sh`, are anchored to the task's `task.toml`.
-The `@v0.3.1` tag pins the linter version as well as the action.
+The `@v0.4.0` tag pins the linter version as well as the action.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
@@ -478,7 +478,7 @@ The `@v0.3.1` tag pins the linter version as well as the action.
 To run the linter without the action, install it and call it directly:
 
 ```yaml
-      - run: pip install agent-task-lint==0.3.1
+      - run: pip install agent-task-lint==0.4.0
       - run: atl check tasks/ --format sarif --output atl.sarif --fail-on never
       - uses: github/codeql-action/upload-sarif@v4
         with:
