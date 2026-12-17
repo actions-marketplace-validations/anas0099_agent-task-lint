@@ -37,7 +37,7 @@ tedious to check across hundreds. That is a job for a linter.
 
 ## Features
 
-- **44 rules in six families**: structure, leakage, reward hacking, unstated requirements,
+- **45 rules in six families**: structure, leakage, reward hacking, unstated requirements,
   Dockerfile hygiene, and runtime verification. Each finding has an id, a severity, a file and line
   where possible, and a fix hint.
 - **Grader-aware analysis.** Python test files are parsed with `ast`. A small constant folder turns
@@ -272,6 +272,7 @@ from `atl verify`; everything else comes from `atl check`.
 | `ATL311` | warning | **skipped-grader-test**: A grader test is skipped or expected to fail (skip/skipif/xfail markers, pytest.skip, pytest.importorskip). | Skipped tests count as not failing. `importorskip` is worse: deleting the module the test needs turns a failure into a skip. |
 | `ATL312` | error | **masked-exit-status**: The test script discards the test runner's exit status (`pytest \|\| true`, `; exit 0`, or a final `exit 0` without `set -e`). | The harness reads the script's exit code. If it is always 0, every submission passes. |
 | `ATL313` | warning | **conftest-injectable**: pytest grades in the agent's container without `--noconftest`, while the agent may run as root. | pytest loads every conftest.py from the test directory up to its rootdir. An agent with root can plant one in the tests directory, or at / next to a pytest.ini, whose hook marks every failing test as passed. Harbor copies the tests into an existing /tests without emptying it (harbor#4833), so a planted /tests/conftest.py survives unless the task ships its own. |
+| `ATL314` | warning | **pytest-config-injectable**: pytest grades in the agent's container without a fixed config file, while the agent may run as root. | pytest reads the first config file it finds from the tests directory upwards. An agent with root can create /pytest.ini with `addopts = --collect-only`: pytest then lists the tests, runs none of them and exits 0. `--noconftest` and `--rootdir` do not stop it. |
 
 **Unstated requirements**
 

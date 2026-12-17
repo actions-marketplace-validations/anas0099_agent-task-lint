@@ -16,14 +16,19 @@ All notable changes to this project are documented here. The format follows
   non-root `[agent] user`, or a separate verifier. Harbor's own `harbor task init --verifier-mode
   shared` template is flagged and the `separate` one is not. No new findings on the 52 current
   Terminal-Bench tasks, which all grade in a separate verifier.
+- ATL314 (pytest-config-injectable, warning): same setup, but for pytest's config file. An agent
+  with root can plant /pytest.ini with `addopts = --collect-only`, and pytest lists the tests, runs
+  none and exits 0, even with `--noconftest --rootdir=/tests`. Quiet with `-c` / `--config-file`, a
+  pytest config shipped in tests/, a non-root agent, or a separate verifier. Reproduced with
+  [verifier-redteam](https://github.com/anas0099/verifier-redteam) VRT110.
 
 ### Changed
 
-- `atl new` and the bundled fixtures run pytest with `--noconftest`.
+- `atl new` and the bundled fixtures run pytest with `--noconftest -c /dev/null`.
 
 ### Fixed
 
-- The README now gives the right rule count (44; it said 41).
+- The README now gives the right rule count (45; it said 41).
 
 ## [0.3.1] - 2026-12-11
 
